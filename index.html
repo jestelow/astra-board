@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Astra Sports</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#101e3b;color:#f6f8ff;display:grid;min-height:100svh;place-items:center;font:16px system-ui}form{width:min(420px,92vw);padding:32px;background:#192c51;border-radius:18px;border:1px solid #35486b}h1{letter-spacing:-1px;margin:0 0 26px;font-size:34px}input,button{display:block;width:100%;border-radius:8px;padding:14px;font:inherit;border:0;margin:10px 0 16px}button{background:#b1f4da;color:#101e3b;font-weight:bold}output{font-size:14px;color:#d2dcf2}</style>
+<form><h1>Astra Sports</h1><label>Dashboard password<input required type=password autocomplete=current-password></label><button>Open dashboard</button><output aria-live=polite></output></form>
+<script>
+const form=document.querySelector('form'),out=document.querySelector('output'),enc=new TextEncoder()
+async function unlock(input){
+ const data=new Uint8Array(await (await fetch('board.bin',{cache:'no-store'})).arrayBuffer())
+ const seed=await crypto.subtle.importKey('raw',enc.encode(input),'PBKDF2',false,['deriveKey'])
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:1000000,hash:'SHA-256'},seed,{name:'AES-GCM',length:256},false,['decrypt'])
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28))
+ const html=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+ document.open();document.write(html);document.close()
+}
+form.onsubmit=async e=>{e.preventDefault();out.textContent='Opening dashboard…';let b=form.querySelector('button');b.disabled=true;try{await unlock(form.querySelector('input').value)}catch{out.textContent='Could not unlock. Check the password and your connection.';b.disabled=false}}
+</script></html>
